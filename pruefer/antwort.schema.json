@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["ergebnis", "auflagen", "fuer_den_besitzer"],
+  "properties": {
+    "ergebnis": {"enum": ["erfuellt", "auflagen"]},
+    "auflagen": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["regel", "gewicht", "ort", "was_fehlt", "was_genuegt"],
+        "properties": {
+          "regel": {"type": "string", "pattern": "^[SADGZP][0-9]+$"},
+          "gewicht": {"enum": ["muss", "hinweis"]},
+          "ort": {"type": "string"},
+          "was_fehlt": {"type": "string"},
+          "was_genuegt": {"type": "string"}
+        }
+      }
+    },
+    "fuer_den_besitzer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["was", "wozu"],
+      "properties": {"was": {"type": "string"}, "wozu": {"type": "string"}}
+    }
+  }
+}

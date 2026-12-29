@@ -1,0 +1,21 @@
+# What belongs to the owner (blaupause, regeln/pruefung.md P1). GitHub reads this
+# file from main, never from the pull request. The last matching line wins.
+# Copy it, replace OWNER by the GitHub name after the at sign, add the project's
+# own sensitive folders at the end.
+
+# the checks themselves and what they measure against
+/.github/                 @OWNER
+/scripts/                 @OWNER
+**/testdata/              @OWNER
+
+# the rules and decisions
+/AGENTS.md                @OWNER
+/CLAUDE.md                @OWNER
+/docs/adr/                @OWNER
+
+# what runs, and from where
+**/Containerfile          @OWNER
+**/go.mod                 @OWNER
+**/package.json           @OWNER
+
+# the project's own: sign-in, rights, keys, tests for security and look
