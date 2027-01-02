@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """The AI reviewer of pruefer/README.md: `pruefer.py <owner/repo> <number> [--zeigen]`, or `pruefer.py <owner/repo>` for
-every open pull request of somebody else. `--zeigen` prints the answer and posts nothing.
+every open pull request of somebody else. `--zeigen` prints the answer and posts nothing; `--json` says what came of each
+as one JSON list, with the two sentences for the owner where nothing is missing.
 
 This program fetches and posts; the model only reads what it is given: no tool, an empty folder, no key of GitHub in
 its surroundings. It asks only when every check of the head is green, and once per head. Exit 0: done or nothing to
@@ -18,6 +19,7 @@ HAUS = {"mdopp", "mdopp-werkstatt", "github-actions[bot]", "dependabot[bot]"}  #
 GROSS = 400_000  # characters of a diff one reading can hold; more is not read in part, it is sent back
 ZEIT_S = 900
 GUT = {"success", "skipped", "neutral"}
+BESITZER = "> Für den Besitzer: "
 REGEL = re.compile(r"^\| ([SADGZP]\d+) \|", re.M)
 
 
@@ -111,52 +113,60 @@ def brief(a, sha):
     zeilen = [f"- **{x['regel']}** ({'must' if x['gewicht'] == 'muss' else 'hint'}), `{sauber(x['ort']).replace('`', '')}`: {sauber(x['was_fehlt'])} *Enough:* {sauber(x['was_genuegt'])}" for x in a["auflagen"]]
     b = a["fuer_den_besitzer"]
     return "\n".join([marke(sha), f"Automatic review of {sha[:7]} against [the rules](https://github.com/mdopp/blaupause/tree/main/regeln), by a model that only reads.", "", kopf, "", *zeilen,
-                      *([""] if zeilen else []), f"> Für den Besitzer: {sauber(b['was'])} {sauber(b['wozu'])}"])
+                      *([""] if zeilen else []), f"{BESITZER}{sauber(b['was'])} {sauber(b['wozu'])}"])
 
 
 def eine(repo, nr, zeigen=False, fragen=fragen):
-    """One pull request; says in a word what came of it."""
+    """One pull request: {wort} what came of it, and for the owner where nothing is missing."""
     pr = json.loads(gh("api", f"repos/{repo}/pulls/{nr}"))
     sha = pr["head"]["sha"]
+
+    def kam(wort, text=""):
+        satz = next((z[len(BESITZER):] for z in text.split("\n") if z.startswith(BESITZER)), "")
+        return {"wort": wort, **({"titel": sauber(pr["title"]), "stand": sha, "satz": satz} if wort == "erfuellt" else {})}
+
     if not zeigen:
         if pr["state"] != "open" or pr["draft"] or pr["user"]["login"] in HAUS:
-            return "not one to review"
+            return kam("not one to review")
         ich = json.loads(gh("api", "user"))["login"]
-        if any(x["user"]["login"] == ich and x["body"].startswith(marke(sha)) for x in liste(f"repos/{repo}/pulls/{nr}/reviews?per_page=100")):
-            return "this state was reviewed"
+        for x in liste(f"repos/{repo}/pulls/{nr}/reviews?per_page=100"):
+            if x["user"]["login"] == ich and x["body"].startswith(marke(sha)):  # said once; whoever asks again hears the same
+                return kam("auflagen" if x["state"] in ("CHANGES_REQUESTED", "DISMISSED") else "erfuellt", x["body"])
         if not gruen(repo, sha):
-            return "waits for the checks"
+            return kam("waits for the checks")
     dateien = [f"{x['status']} {x['filename']}" for x in liste(f"repos/{repo}/pulls/{nr}/files?per_page=100")]
     diff = gh("api", "-H", "Accept: application/vnd.github.diff", f"repos/{repo}/compare/{pr['base']['sha']}...{sha}")
     if len(diff) > GROSS:
         raise Ungeprueft(f"{len(diff)} characters in one change: too much to review in one piece (G), please split it")
     a = pruefen(fragen(frage(repo, pr, dateien, diff)))
+    text = brief(a, sha)
     if zeigen:
-        print(brief(a, sha))
-        return a["ergebnis"]
+        print(text)
+        return kam(a["ergebnis"], text)
     # bound to the commit that was read: a push in the meantime leaves it at the old state
-    gh("api", f"repos/{repo}/pulls/{nr}/reviews", "--input", "-", eingabe=json.dumps({"commit_id": sha, "body": brief(a, sha), "event": "REQUEST_CHANGES" if a["ergebnis"] == "auflagen" else "COMMENT"}))
-    return a["ergebnis"]
+    gh("api", f"repos/{repo}/pulls/{nr}/reviews", "--input", "-", eingabe=json.dumps({"commit_id": sha, "body": text, "event": "REQUEST_CHANGES" if a["ergebnis"] == "auflagen" else "COMMENT"}))
+    return kam(a["ergebnis"], text)
 
 
 def main(args):
-    zeigen, args = "--zeigen" in args, [x for x in args if x != "--zeigen"]
+    zeigen, als_json = "--zeigen" in args, "--json" in args
+    args = [x for x in args if x not in ("--zeigen", "--json")]
     if len(args) not in (1, 2) or not re.fullmatch(r"[\w.-]+/[\w.-]+", args[0]) or (len(args) == 2 and not args[1].isdigit()):
         print(__doc__)
         return 2
     try:
         nummern = args[1:] or [str(x["number"]) for x in liste(f"repos/{args[0]}/pulls?state=open&per_page=100") if x["user"]["login"] not in HAUS]
     except Ungeprueft as e:
-        print(f"{args[0]}: not reviewed, {e}")
+        print(f"{args[0]}: not reviewed, {e}", file=sys.stderr)
         return 1
-    schlecht = 0
+    alle = []
     for nr in nummern:
         try:
-            print(f"{args[0]}#{nr}: {eine(args[0], nr, zeigen)}")
+            alle.append({"projekt": args[0], "nummer": int(nr), **eine(args[0], nr, zeigen)})
         except Ungeprueft as e:
-            schlecht = 1
-            print(f"{args[0]}#{nr}: not reviewed, {e}")
-    return schlecht
+            alle.append({"projekt": args[0], "nummer": int(nr), "wort": "not reviewed", "grund": str(e)})
+    print(json.dumps(alle, ensure_ascii=False) if als_json else "\n".join(f"{x['projekt']}#{x['nummer']}: {x['wort']}{', ' + x['grund'] if 'grund' in x else ''}" for x in alle))
+    return int(any("grund" in x for x in alle))
 
 
 if __name__ == "__main__":

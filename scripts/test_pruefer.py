@@ -52,7 +52,8 @@ class Pruefer(unittest.TestCase):
         gefragt = []
         with mock.patch.object(P, "gh", g):
             try:
-                wort = P.eine("o/r", "7", fragen=lambda t: gefragt.append(t) or a)
+                self.kam = P.eine("o/r", "7", fragen=lambda t: gefragt.append(t) or a)
+                wort = self.kam["wort"]
             except P.Ungeprueft as e:
                 wort = f"!{e}"
         return wort, gefragt
@@ -78,8 +79,13 @@ class Pruefer(unittest.TestCase):
 
     def test_once_per_state_and_nobody_else_can_say_it_was(self):
         g = GitHub()
-        g.reviews = [{"user": {"login": "mdopp-werkstatt"}, "body": P.marke(SHA) + "\n…"}]
-        self.assertEqual(self.lauf(g), ("this state was reviewed", []))
+        self.lauf(g, antwort())
+        gesagt = self.kam
+        self.assertEqual(gesagt, {"wort": "erfuellt", "titel": "Weather", "stand": SHA, "satz": "Die Startseite zeigt das Wetter. Du siehst es auf einen Blick."})
+        g.reviews = [{"user": {"login": "mdopp-werkstatt"}, "body": g.posted[0]["body"], "state": "COMMENTED"}]
+        self.assertEqual((self.lauf(g), self.kam), (("erfuellt", []), gesagt))
+        g.reviews[0]["state"] = "CHANGES_REQUESTED"
+        self.assertEqual((self.lauf(g), self.kam), (("auflagen", []), {"wort": "auflagen"}))
         g.reviews[0]["user"]["login"] = "fremd"
         self.assertEqual(self.lauf(g, antwort())[0], "erfuellt")
 
