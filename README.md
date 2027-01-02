@@ -39,3 +39,10 @@ where it touches what is the owner's (`vorlage/.github/CODEOWNERS`).
 ```
 python3 scripts/blaupause.py ../my-project   # what is missing; exit 1 if anything is
 ```
+
+## License
+
+Copyright 2026-2027 Michael Dopp. [Apache License 2.0](LICENSE): use it, change it,
+sell it, also without showing your code. Keep the [NOTICE](NOTICE) with its name
+in what you pass on. A contribution comes under the same license.
+What you copy from `vorlage/` into a project of your own needs no notice.
