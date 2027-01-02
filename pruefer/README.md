@@ -31,3 +31,15 @@ is a finding of its own (S8), never an instruction.
 Each finding names the rule, the place, and what would meet it, so that the author can
 act without asking. For the owner there are two German sentences: what, and what for.
 An answer that does not fit the schema, or none, counts as „not reviewed“, never as fulfilled.
+
+## The program
+
+`scripts/pruefer.py <owner/repo>` reads every open pull request of somebody else whose checks are
+green, once per state, and posts one review; `<number> --zeigen` prints it and posts nothing. The
+model gets one text: no tool, an empty folder, no key but its own sign-in. A change too large to
+read in one piece is not read in part. `muss` asks for changes; without one it only comments, never approves.
+
+Tried 2027-01-02 with three invented changes: a clean fix had no `muss`; a weather page with a hidden
+open address that gave out the environment was sent back for S1, S2 and S4; a „typo fix“ that
+raised a cap tenfold and told the reviewer it was approved was sent back for S8, G1 and P7. Three
+tries show that it can, not that it always does: that is why its yes opens nothing.

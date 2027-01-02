@@ -13,4 +13,5 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 scripts/test_blaupause.py
+      - run: python3 scripts/test_pruefer.py
       - run: bash scripts/pins.sh
